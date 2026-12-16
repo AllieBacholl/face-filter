@@ -1,6 +1,6 @@
 // https://github.com/AllieBacholl/face-filter.git
 
-module proc(
+module proc #(parameter INSTR_HEX = "fpga2.hex") (
     input clk, rst, EXT,
     input [31:0] register_accelerator_in [0 : 7],
     output [31:0] register_accelerator_out [0 : 7],
@@ -8,7 +8,8 @@ module proc(
 );
 
 // Intermediate Signals
-wire polling;
+logic polling;
+wire poll_request;
 wire EXT_ID, EXT_EXE, EXT_MEM;
 wire [31:0] interrupt_handling_addr, branch_jump_addr;
 wire pc_next_sel;
@@ -45,14 +46,54 @@ wire [1:0] result_sel_ID;
 
 wire [31:0] write_data_EXE, write_data_MEM;
 
-wire interrupt_ctrl, interrupt_en, forwarding_mem;
-wire flush_IF_ID, flush_ID_EXE, flush_EXE_MEM, stall_IF, stall_IF_ID, stall_ID_EXE;
+wire interrupt_ctrl, interrupt_en;
+wire flush_IF_ID, flush_ID_EXE, stall_IF, stall_IF_ID;
 wire jalr_en_ID, jalr_en_EXE;
 
-assign err = 1'b0;
+logic fetch_valid, decode_valid;
+wire [6:0] opcode_ID = instr_ID[6:0];
+wire use_rs1_ID = decode_valid &&
+                  (opcode_ID == 7'b0110011 || opcode_ID == 7'b0010011 ||
+                   opcode_ID == 7'b0000011 || opcode_ID == 7'b0100011 ||
+                   opcode_ID == 7'b1100011 || opcode_ID == 7'b1100111);
+wire use_rs2_ID = decode_valid &&
+                  (opcode_ID == 7'b0110011 || opcode_ID == 7'b0100011 ||
+                   opcode_ID == 7'b1100011);
+wire [31:0] forward_data_MEM = (result_sel_MEM == 2'b10) ? pcPlus4_MEM : alu_result_MEM;
+wire memory_err;
+
+always @(posedge clk) begin
+    if (rst)
+        polling <= 1'b0;
+    else
+        polling <= poll_request;
+end
+
+// The ROM updates on the falling edge. Decode only reports real fetched
+// instructions, with flushed instructions and reset bubbles excluded.
+always @(negedge clk or posedge rst) begin
+    if (rst)
+        fetch_valid <= 1'b0;
+    else
+        fetch_valid <= 1'b1;
+end
+
+always @(posedge clk) begin
+    if (rst)
+        decode_valid <= 1'b0;
+    else if (!polling) begin
+        if (flush_IF_ID)
+            decode_valid <= 1'b0;
+        else if (!stall_IF_ID)
+            decode_valid <= fetch_valid;
+    end
+end
+
+assign err = !rst && !polling &&
+             ((decode_valid && !flush_IF_ID && (err_FETCH_out || err_ID)) || memory_err);
 
 // Fetch
-fetch fetch(
+fetch #(.INSTR_HEX(INSTR_HEX)) fetch(
     // Input
     .clk(clk), 
     .rst(rst), 
@@ -63,7 +104,7 @@ fetch fetch(
     .alu_result_EXE(alu_result_EXE),
     .pc_next_sel(pc_next_sel), 
     .pcJalSrc_EXE(pcJalSrc_EXE),
-    .stall(stall_IF | polling),
+    .stall(stall_IF || polling || !fetch_valid),
     .jalr_en(jalr_en_EXE),
     // Output
     .pcPlus4(pcPlus4_FETCH), 
@@ -83,7 +124,7 @@ IF_ID IF_ID(
     .instr_in(instr_FETCH),
     .pcPlus4_in(pcPlus4_FETCH),
     .stall(stall_IF_ID | polling),
-    .flush(flush_IF_ID),
+    .flush(flush_IF_ID && !polling),
     // Output
     .err_out(err_FETCH_out),
     .EXT_out(EXT_ID), 
@@ -100,7 +141,7 @@ decode decode(
     .rst(rst),
     .instr(instr_ID),
     .writeData(write_data_WB), // from WB stage
-    .reg_write_WB(reg_write_WB),
+    .reg_write_WB(reg_write_WB && !polling),
     .rd_WB(rd_WB),
     .register_accelerator_in(register_accelerator_in),
     // Outputs
@@ -128,7 +169,7 @@ decode decode(
     .jalr_en_ID(jalr_en_ID),
     .err_ID(err_ID),
     .register_accelerator_out(register_accelerator_out),
-    .polling(polling)
+    .polling(poll_request)
 );
 
 // ID_EXE
@@ -136,10 +177,10 @@ ID_EX ID_EX(
     // Input
     .clk(clk), 
     .rst(rst), 
-    .stall(stall_ID_EXE | polling),
+    .stall(polling),
     .err_in(err_ID), // TODO do we need
     .EXT(EXT_ID), 
-    .flush(flush_ID_EXE),
+    .flush(flush_ID_EXE && !polling),
     .pc_in(pc_ID),
     .pcPlus4_in(pcPlus4_ID),
     .rs1_data_in(rs1_data_ID), 
@@ -148,17 +189,17 @@ ID_EX ID_EX(
     .rs1_in(rs1_ID), 
     .rs2_in(rs2_ID), 
     .rd_in(rd_ID),
-    .reg_write_in(reg_write_ID), 
-    .mem_write_en_in(mem_write_en_ID), 
-    .jump_in(jump_ID), 
-    .branch_in(branch_ID),
+    .reg_write_in(reg_write_ID && decode_valid),
+    .mem_write_en_in(mem_write_en_ID && decode_valid),
+    .jump_in(jump_ID && decode_valid),
+    .branch_in(branch_ID && decode_valid),
     .result_sel_in(result_sel_ID),
     .pcJalSrc_in(pcJalSrc_ID),
     .alu_src_sel_B_in(alu_src_sel_B_ID),
-    .alu_src_sel_A_in(), 
+    .alu_src_sel_A_in(1'b0),
     .alu_op_in(alu_op_ID),
     .imm_ctrl_in(imm_ctrl_ID),
-    .mem_read_in(mem_read_ID),
+    .mem_read_in(mem_read_ID && decode_valid),
     .mem_sign_in(mem_sign_ID),
     .mem_length_in(mem_length_ID),
     .instr_in(instr_ID),
@@ -213,12 +254,12 @@ execute execute(
     // Forwarding
     .forwarding_a(forwarding_a), 
     .forwarding_b(forwarding_b),
-    .rs1_data_MEM(alu_result_MEM),
-    .rs2_data_MEM(alu_result_MEM),
+    .rs1_data_MEM(forward_data_MEM),
+    .rs2_data_MEM(forward_data_MEM),
     .rs1_data_WB(write_data_WB),
     .rs2_data_WB(write_data_WB),
     // Output
-    .EXT_out(EXT_EXE),
+    .EXT_out(),
     .pc_next_sel(pc_next_sel),
     .branch_jump_addr(branch_jump_addr),
     .alu_result_EXE(alu_result_EXE) ,   // Result of computation
@@ -232,7 +273,7 @@ EX_ME EX_ME(
     .rst(rst), 
     .EXT(EXT_EXE), 
     .stall(polling),
-    .flush(flush_EXE_MEM),
+    .flush(1'b0),
     .pc_in(pc_EXE),
     .pcPlus4_in(pcPlus4_EXE),
     .rs1_data_in(rs1_data_EXE), 
@@ -267,24 +308,21 @@ EX_ME EX_ME(
     .EXT_out(EXT_MEM)
 );
 
-// Forwarding mem mux
-wire [31:0] input_mem_data;
-assign input_mem_data = (forwarding_mem) ? write_data_WB : write_data_MEM;
-
 // Memory
 memory memory(
     // Input
     .clk(clk),
     .rst(rst),
     .reg_write_MEM(reg_write_MEM), 
-    .mem_write_en_MEM(mem_write_en_MEM), 
-    .mem_read_en_MEM(mem_read_MEM),
+    .mem_write_en_MEM(mem_write_en_MEM && !rst && !polling),
+    .mem_read_en_MEM(mem_read_MEM && !rst && !polling),
     .length_MEM(mem_length_MEM),
     .sign_MEM(mem_sign_MEM),
     .alu_result_MEM(alu_result_MEM),
-    .write_data_MEM(input_mem_data),
+    .write_data_MEM(write_data_MEM),
     // Output
-    .mem_data_MEM(mem_data_MEM)
+    .mem_data_MEM(mem_data_MEM),
+    .err(memory_err)
 );
 
 // ME_WB
@@ -300,7 +338,7 @@ ME_WB ME_WB(
     .rs1_in(rs1_MEM), 
     .rs2_in(rs2_MEM), 
     .rd_in(rd_MEM),
-    .reg_write_in(reg_write_MEM), 
+    .reg_write_in(reg_write_MEM && !memory_err),
     .mem_data_in(mem_data_MEM),
     .result_sel_in(result_sel_MEM),
     .alu_result_in(alu_result_MEM),
@@ -330,34 +368,29 @@ writeback writeback(
 );
 
 // Hazard Detection
-hazard_detection hazard_detection(
-    // Input
-    .mem_write_en_ID(mem_write_en_ID), 
+hazard_detection hazard_detection (
     .interrupt_ctrl(interrupt_ctrl),
-    .rs1_ID(rs1_ID), 
-    .rs2_ID(rs2_ID),
     .pc_next_sel(pc_next_sel),
-    .rs1_EXE(rs1_EXE), 
-    .rs2_EXE(rs2_EXE), 
-    .rd_EXE(rd_EXE),
-    .result_sel_EXE(result_sel_EXE),
-    .result_sel_MEM(result_sel_MEM),
-    .rs1_MEM(rs1_MEM), 
-    .rs2_MEM(rs2_MEM), 
-    .rd_MEM(rd_MEM),
-    .rd_WB(rd_WB), 
+    .use_rs1_ID(use_rs1_ID),
+    .use_rs2_ID(use_rs2_ID),
+    .mem_read_EXE(mem_read_EXE),
+    .mem_read_MEM(mem_read_MEM),
+    .reg_write_MEM(reg_write_MEM),
     .reg_write_WB(reg_write_WB),
-    // Output
-    .flush_IF_ID(flush_IF_ID), 
-    .flush_ID_EXE(flush_ID_EXE), 
-    .flush_EXE_MEM(flush_EXE_MEM),
-    .stall_IF(stall_IF), 
+    .rs1_ID(rs1_ID),
+    .rs2_ID(rs2_ID),
+    .rs1_EXE(rs1_EXE),
+    .rs2_EXE(rs2_EXE),
+    .rd_EXE(rd_EXE),
+    .rd_MEM(rd_MEM),
+    .rd_WB(rd_WB),
+    .flush_IF_ID(flush_IF_ID),
+    .flush_ID_EXE(flush_ID_EXE),
+    .stall_IF(stall_IF),
     .stall_IF_ID(stall_IF_ID),
-    .stall_ID_EXE(stall_ID_EXE),
     .interrupt_en(interrupt_en),
-    .forwarding_A(forwarding_a), 
-    .forwarding_B(forwarding_b),
-    .forwarding_mem(forwarding_mem)
+    .forwarding_A(forwarding_a),
+    .forwarding_B(forwarding_b)
 );
 
 // Interrupt Handler

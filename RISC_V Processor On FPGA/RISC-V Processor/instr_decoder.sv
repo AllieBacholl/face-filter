@@ -52,30 +52,30 @@ assign err = err_temp;
 `define F7_SRA         7'b0100000
 
 // Instruction identification macros for case statements
-`define LUI            {`OP_U_TYPE_LUI, 3'bxxx, 7'bxxxxxxx}
-`define AUIPC          {`OP_U_TYPE_AUIPC, 3'bxxx, 7'bxxxxxxx}
-`define JAL            {`OP_J_TYPE_JAL, 3'bxxx, 7'bxxxxxxx}
-`define JALR           {`OP_I_TYPE_JALR, `F3_ADD_SUB, 7'bxxxxxxx}
-`define BEQ            {`OP_B_TYPE, 3'b000, 7'bxxxxxxx}
-`define BNE            {`OP_B_TYPE, 3'b001, 7'bxxxxxxx}
-`define BLT            {`OP_B_TYPE, 3'b100, 7'bxxxxxxx}
-`define BGE            {`OP_B_TYPE, 3'b101, 7'bxxxxxxx}
-`define BLTU           {`OP_B_TYPE, 3'b110, 7'bxxxxxxx}
-`define BGEU           {`OP_B_TYPE, 3'b111, 7'bxxxxxxx}
-`define LB             {`OP_I_TYPE_LOAD, 3'b000, 7'bxxxxxxx}
-`define LH             {`OP_I_TYPE_LOAD, 3'b001, 7'bxxxxxxx}
-`define LW             {`OP_I_TYPE_LOAD, 3'b010, 7'bxxxxxxx}
-`define LBU            {`OP_I_TYPE_LOAD, 3'b100, 7'bxxxxxxx}
-`define LHU            {`OP_I_TYPE_LOAD, 3'b101, 7'bxxxxxxx}
-`define SB             {`OP_S_TYPE, 3'b000, 7'bxxxxxxx}
-`define SH             {`OP_S_TYPE, 3'b001, 7'bxxxxxxx}
-`define SW             {`OP_S_TYPE, 3'b010, 7'bxxxxxxx}
-`define ADDI           {`OP_I_TYPE_ALU, 3'b000, 7'bxxxxxxx}
-`define SLTI           {`OP_I_TYPE_ALU, 3'b010, 7'bxxxxxxx}
-`define SLTIU          {`OP_I_TYPE_ALU, 3'b011, 7'bxxxxxxx}
-`define XORI           {`OP_I_TYPE_ALU, 3'b100, 7'bxxxxxxx}
-`define ORI            {`OP_I_TYPE_ALU, 3'b110, 7'bxxxxxxx}
-`define ANDI           {`OP_I_TYPE_ALU, 3'b111, 7'bxxxxxxx}
+`define LUI            {`OP_U_TYPE_LUI, 3'b???, 7'b???????}
+`define AUIPC          {`OP_U_TYPE_AUIPC, 3'b???, 7'b???????}
+`define JAL            {`OP_J_TYPE_JAL, 3'b???, 7'b???????}
+`define JALR           {`OP_I_TYPE_JALR, `F3_ADD_SUB, 7'b???????}
+`define BEQ            {`OP_B_TYPE, 3'b000, 7'b???????}
+`define BNE            {`OP_B_TYPE, 3'b001, 7'b???????}
+`define BLT            {`OP_B_TYPE, 3'b100, 7'b???????}
+`define BGE            {`OP_B_TYPE, 3'b101, 7'b???????}
+`define BLTU           {`OP_B_TYPE, 3'b110, 7'b???????}
+`define BGEU           {`OP_B_TYPE, 3'b111, 7'b???????}
+`define LB             {`OP_I_TYPE_LOAD, 3'b000, 7'b???????}
+`define LH             {`OP_I_TYPE_LOAD, 3'b001, 7'b???????}
+`define LW             {`OP_I_TYPE_LOAD, 3'b010, 7'b???????}
+`define LBU            {`OP_I_TYPE_LOAD, 3'b100, 7'b???????}
+`define LHU            {`OP_I_TYPE_LOAD, 3'b101, 7'b???????}
+`define SB             {`OP_S_TYPE, 3'b000, 7'b???????}
+`define SH             {`OP_S_TYPE, 3'b001, 7'b???????}
+`define SW             {`OP_S_TYPE, 3'b010, 7'b???????}
+`define ADDI           {`OP_I_TYPE_ALU, 3'b000, 7'b???????}
+`define SLTI           {`OP_I_TYPE_ALU, 3'b010, 7'b???????}
+`define SLTIU          {`OP_I_TYPE_ALU, 3'b011, 7'b???????}
+`define XORI           {`OP_I_TYPE_ALU, 3'b100, 7'b???????}
+`define ORI            {`OP_I_TYPE_ALU, 3'b110, 7'b???????}
+`define ANDI           {`OP_I_TYPE_ALU, 3'b111, 7'b???????}
 `define SLLI           {`OP_I_TYPE_ALU, 3'b001, 7'b0000000}
 `define SRLI           {`OP_I_TYPE_ALU, 3'b101, 7'b0000000}
 `define SRAI           {`OP_I_TYPE_ALU, 3'b101, 7'b0100000}
@@ -89,7 +89,7 @@ assign err = err_temp;
 `define SRA            {`OP_R_TYPE, 3'b101, 7'b0100000}
 `define OR             {`OP_R_TYPE, 3'b110, 7'b0000000}
 `define AND            {`OP_R_TYPE, 3'b111, 7'b0000000}
-`define FENCE          {`OP_FENCE, 3'b000, 7'bxxxxxxx}
+`define FENCE          {`OP_FENCE, 3'b000, 7'b???????}
 `define ECALL          {`OP_SYSTEM, 3'b000, 7'b0000000}
 `define EBREAK         {`OP_SYSTEM, 3'b000, 7'b0000000}
 
@@ -100,9 +100,22 @@ always @* begin
         // Default assignments
         err_temp = 0;
         jalr_en = 0;
+        reg_write = 0;
+        mem_write_en = 0;
+        mem_read = 0;
+        jump = 0;
+        branch = 0;
+        result_sel = 2'b00;
+        pcJalSrc = 0;
+        alu_src_sel_A = 0;
+        alu_src_sel_B = 2'b00;
+        alu_ctrl = 17'd0;
+        imm_ctrl = 3'b110;
+        mem_sign = 0;
+        mem_length = 2'b00;
         
         // Combined instruction pattern for case statement
-        casex ({opcode, funct3, funct7})
+        casez ({opcode, funct3, funct7})
             // U-Type instructions
             `LUI: begin
                 // Control signals for LUI
@@ -142,7 +155,7 @@ always @* begin
             `JAL: begin
                 // Control signals for JAL
                 reg_write = 1;
-                alu_src_sel_A = 1'bx;
+                alu_src_sel_A = 1'b0;
                 alu_src_sel_B = 2'b10;
                 alu_ctrl = `JAL;
                 imm_ctrl = 3'b100;
@@ -577,7 +590,7 @@ always @* begin
                 alu_src_sel_A = 0;
                 alu_src_sel_B = 2'b00;
                 alu_ctrl = `ADD;
-                imm_ctrl = 3'bxxx;
+                imm_ctrl = 3'b???;
                 jump = 0;
                 branch = 0;
                 mem_write_en = 0;
@@ -594,7 +607,7 @@ always @* begin
                 alu_src_sel_A = 0;
                 alu_src_sel_B = 2'b00;
                 alu_ctrl = `SUB;
-                imm_ctrl = 3'bxxx;
+                imm_ctrl = 3'b???;
                 jump = 0;
                 branch = 0;
                 mem_write_en = 0;
@@ -611,7 +624,7 @@ always @* begin
                 alu_src_sel_A = 0;
                 alu_src_sel_B = 2'b00;
                 alu_ctrl = `SLL;
-                imm_ctrl = 3'bxxx;
+                imm_ctrl = 3'b???;
                 jump = 0;
                 branch = 0;
                 mem_write_en = 0;
@@ -628,7 +641,7 @@ always @* begin
                 alu_src_sel_A = 0;
                 alu_src_sel_B = 2'b00;
                 alu_ctrl = `SLT;
-                imm_ctrl = 3'bxxx;
+                imm_ctrl = 3'b???;
                 jump = 0;
                 branch = 0;
                 mem_write_en = 0;
@@ -645,7 +658,7 @@ always @* begin
                 alu_src_sel_A = 0;
                 alu_src_sel_B = 2'b00;
                 alu_ctrl = `SLTU;
-                imm_ctrl = 3'bxxx;
+                imm_ctrl = 3'b???;
                 jump = 0;
                 branch = 0;
                 mem_write_en = 0;
@@ -662,7 +675,7 @@ always @* begin
                 alu_src_sel_A = 0;
                 alu_src_sel_B = 2'b00;
                 alu_ctrl = `XOR;
-                imm_ctrl = 3'bxxx;
+                imm_ctrl = 3'b???;
                 jump = 0;
                 branch = 0;
                 mem_write_en = 0;
@@ -679,7 +692,7 @@ always @* begin
                 alu_src_sel_A = 0;
                 alu_src_sel_B = 2'b00;
                 alu_ctrl = `SRL;
-                imm_ctrl = 3'bxxx;
+                imm_ctrl = 3'b???;
                 jump = 0;
                 branch = 0;
                 mem_write_en = 0;
@@ -696,7 +709,7 @@ always @* begin
                 alu_src_sel_A = 0;
                 alu_src_sel_B = 2'b00;
                 alu_ctrl = `SRA;
-                imm_ctrl = 3'bxxx;
+                imm_ctrl = 3'b???;
                 jump = 0;
                 branch = 0;
                 mem_write_en = 0;
@@ -713,7 +726,7 @@ always @* begin
                 alu_src_sel_A = 0;
                 alu_src_sel_B = 2'b00;
                 alu_ctrl = `OR;
-                imm_ctrl = 3'bxxx;
+                imm_ctrl = 3'b???;
                 jump = 0;
                 branch = 0;
                 mem_write_en = 0;
@@ -730,7 +743,7 @@ always @* begin
                 alu_src_sel_A = 0;
                 alu_src_sel_B = 2'b00;
                 alu_ctrl = `AND;
-                imm_ctrl = 3'bxxx;
+                imm_ctrl = 3'b???;
                 jump = 0;
                 branch = 0;
                 mem_write_en = 0;
@@ -745,18 +758,6 @@ always @* begin
             `FENCE: begin
                 // Control signals for FENCE
                 err_temp = 1; // FENCE instruction not supported
-            end
-            
-            `ECALL: begin
-                // Special handling for ECALL may require additional logic
-                // since it shares opcode/funct3/funct7 with EBREAK
-                err_temp = 1; // ECALL instruction not supported
-            end
-            
-            `EBREAK: begin
-                // Special handling for EBREAK may require additional logic
-                // since it shares opcode/funct3/funct7 with ECALL
-                err_temp = 1; // EBREAK instruction not supported
             end
             
             default: err_temp = 1; // Unknown instruction

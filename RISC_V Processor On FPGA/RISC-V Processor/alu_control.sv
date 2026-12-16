@@ -17,20 +17,20 @@ module alu_control (opcode, funct3, funct7, aluOp);
                     (funct3 == 3'b011)              ?   5'b10011 :      // sltu ALU Operation
                     (funct3 == 3'b100)              ?   5'b10100 :      // xor ALU Operation
                     (funct3 == 3'b101)              ?                   // sr ALU Operation
-                    (funct7 == 1'b0)    ?  5'b10101 :   5'b11101 :      // set if srl or sra
+                    (funct7 == 7'b0000000)    ?  5'b10101 :   5'b11101 :      // set if srl or sra
                     (funct3 == 3'b110)              ?   5'b10110 :      // or ALU Operation
                     5'b10111                        :                   // and ALU Operation
                     
                     // R type instructions 
                     (opcode == 7'b0110011)          ?                   // If R instruction that doesn't use ALU
                     (funct3 == 3'b000)              ?                   // add or sub ALU Operation
-                    (funct7 == 1'b0)    ?  5'b10000 :   5'b11000 :      // set if add or sub
+                    (funct7 == 7'b0000000)    ?  5'b10000 :   5'b11000 :      // set if add or sub
                     (funct3 == 3'b001)              ?   5'b10001 :      // sll ALU Operation
                     (funct3 == 3'b010)              ?   5'b10010 :      // slt ALU Operation
                     (funct3 == 3'b011)              ?   5'b10011 :      // sltu ALU Operation
                     (funct3 == 3'b100)              ?   5'b10100 :      // xor ALU Operation
                     (funct3 == 3'b101)              ?                   // sr ALU Operation
-                    (funct7 == 1'b0)    ?  5'b10101 :   5'b11101 :      // set if srl or sra
+                    (funct7 == 7'b0000000)    ?  5'b10101 :   5'b11101 :      // set if srl or sra
                     (funct3 == 3'b110)              ?   5'b10110 :      // or ALU Operation
                     5'b10111                        :                   // and ALU Operation
 

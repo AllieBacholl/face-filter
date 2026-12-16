@@ -1,23 +1,23 @@
-module instr_mem(
+module instr_mem #(parameter INSTR_HEX = "fpga2.hex") (
     input clk,
     input [31:0] addr,
-    input rd_en,               // Enable signal for instruction read operation
-    output reg [31:0] instr    // 32-bit instruction output
+    input rd_en,
+    output reg [31:0] instr
 );
+    // Image addresses are byte PCs, e.g. @0000, @0004, and @0008.
+    localparam integer ROM_DEPTH = 1024;
+    reg [31:0] instr_mem [0:ROM_DEPTH-1];
 
-    // Instruction memory array: 1024 words of 32 bits each
-    reg [31:0] instr_mem[0:1023];
-    
-    // Memory read operation occurs on the falling edge of the clock
     always @(negedge clk) begin
-        if (rd_en) begin
-            instr <= instr_mem[addr];
-        end
+        if (rd_en)
+            instr <= (addr < ROM_DEPTH && addr[1:0] == 2'b00) ?
+                     instr_mem[addr[9:0]] : 32'd0;
     end
-    
-    // Initialize instruction memory from external hex file
+
     initial begin
-        $readmemh("fpga2.hex", instr_mem);
+        for (integer address = 0; address < ROM_DEPTH; address = address + 1)
+            instr_mem[address] = 32'd0;
+        if (INSTR_HEX != "")
+            $readmemh(INSTR_HEX, instr_mem);
     end
-    
 endmodule
