@@ -33,44 +33,33 @@ module execute (
 );
 
 
-wire [31:0]  InA;               // Input operand A
-wire [31:0]  InB;               // Input operand B
-wire [31:0]  InB_forwarding;
+wire [31:0] rs1_forwarded = (forwarding_a == 2'b00) ? rs1_data_EXE :
+                            (forwarding_a == 2'b01) ? rs1_data_WB : rs1_data_MEM;
+wire [31:0] rs2_forwarded = (forwarding_b == 2'b00) ? rs2_data_EXE :
+                            (forwarding_b == 2'b01) ? rs2_data_WB : rs2_data_MEM;
+wire [31:0] operand_a = (instr_in[6:0] == 7'b0010111) ? pc_in : rs1_forwarded;
+wire [31:0] operand_b = (alu_src_sel_B_EXE == 2'b00) ? rs2_forwarded : imm_res_EXE;
+logic branch_taken;
 
-wire [2:0] funct3; //specifically for slt and sltu differentiation
+assign branch_jump_addr = pc_in + imm_res_EXE;
+assign write_data_EXE = rs2_forwarded;
+assign EXT_out = EXT;
 
-wire         sf;                // Signal if Out is negative or positive
-wire         zf;                // Signal if Out is 0
+alu alu(.InA(operand_a), .InB(operand_b), .Oper(aluOp),
+    .Out(alu_result_EXE), .zf(), .sf(), .funct3(instr_in[14:12]));
 
-assign funct3 = instr_in[14:12];
+always_comb begin
+    case (instr_in[14:12])
+        3'b000: branch_taken = rs1_forwarded == rs2_forwarded;
+        3'b001: branch_taken = rs1_forwarded != rs2_forwarded;
+        3'b100: branch_taken = $signed(rs1_forwarded) < $signed(rs2_forwarded);
+        3'b101: branch_taken = $signed(rs1_forwarded) >= $signed(rs2_forwarded);
+        3'b110: branch_taken = rs1_forwarded < rs2_forwarded;
+        3'b111: branch_taken = rs1_forwarded >= rs2_forwarded;
+        default: branch_taken = 1'b0;
+    endcase
+end
 
-// ALU
-assign InA = (forwarding_a == 2'b00) ? rs1_data_EXE : 
-             (forwarding_a == 2'b01) ? rs1_data_WB : rs1_data_MEM;
-
-assign InB_forwarding = (forwarding_b == 2'b00) ? rs2_data_EXE : 
-                        (forwarding_b == 2'b01) ? rs2_data_WB : rs2_data_MEM;
-
-assign InB = (alu_src_sel_B_EXE == 2'b00) ? InB_forwarding : 
-             (alu_src_sel_B_EXE == 2'b01) ? imm_res_EXE : branch_jump_addr;
-
-// alu_control ialu_control(.opcode(instr_in[6:0]), .funct3(instr_in[14:12]), .funct7(instr_in[31]), .aluOp(aluOp));
-alu alu(.InA(InA), .InB(InB), .Oper(aluOp), .Out(alu_result_EXE), .zf(zf), .sf(sf), .funct3(funct3));
-
-// Branch control
-assign branch_jump_addr = imm_res_EXE + pcPlus4_in;
-
-assign write_data_EXE = InB_forwarding;
-
-wire beq = (zf & instr_in[14:12] == 3'b000);
-wire bne = (~zf & instr_in[14:12] == 3'b001);
-wire blt = (sf & instr_in[14:12] == 3'b100);
-wire bge = ((~sf | zf) & instr_in[14:12] == 3'b101);
-wire bltu = (($unsigned(rs1_EXE) < $unsigned(rs2_EXE)) & instr_in[14:12] == 3'b110);
-wire bgeu = (($unsigned(rs1_EXE) >= $unsigned(rs2_EXE)) & instr_in[14:12] == 3'b111);
-
-assign pc_next_sel = ((beq | bne | blt | bge | bltu | bgeu) & branch_EXE) | jump_EXE;
-
-
+assign pc_next_sel = jump_EXE || (branch_EXE && branch_taken);
 
 endmodule

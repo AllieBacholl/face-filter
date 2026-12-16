@@ -31,11 +31,11 @@ module decode (
 
 logic err_reg, err_decode;
 
-logic polling_reg;
+
 
 assign err_ID = err_reg | err_decode;
 
-assign polling = polling_reg;
+assign polling = register_accelerator_in[7] == 32'd0;
 
 assign instr_12_ID = instr[12];
 assign instr_14_ID = instr[14];
@@ -77,59 +77,27 @@ regFile_bypass RF (
   .writeRegSel (rd_WB),
   .writeData   (writeData),
   .writeEn     (reg_write_WB),
-  .read1Data   (muxed_rs1_data),
+  .read1Data   (rs1_data_ID),
   .read2Data   (rs2_data_ID),
   .err         (err_reg)
 );
 
-reg [31:0] register_accelerator_out_reg [0:7];
-// Register accelerator for bypassing
-assign register_accelerator_out[0] = register_accelerator_out_reg[0];
-assign register_accelerator_out[1] = register_accelerator_out_reg[1];
-assign register_accelerator_out[2] = register_accelerator_out_reg[2];
-assign register_accelerator_out[3] = register_accelerator_out_reg[3];
-assign register_accelerator_out[4] = register_accelerator_out_reg[4];
-assign register_accelerator_out[5] = register_accelerator_out_reg[5];
-assign register_accelerator_out[6] = register_accelerator_out_reg[6];
-assign register_accelerator_out[7] = register_accelerator_out_reg[7];
+// The board observes writes to x1 through x7 without driving architectural registers.
+logic [31:0] accelerator_mirror [1:7];
+assign register_accelerator_out[0] = 32'd0;
 
-always_ff @(negedge clk or posedge rst) begin
-    if (rst) begin
-        // Reset all 8 registers
-        register_accelerator_out_reg[0] <= 32'h0;
-        register_accelerator_out_reg[1] <= 32'h0;
-        register_accelerator_out_reg[2] <= 32'h0;
-        register_accelerator_out_reg[3] <= 32'h0;
-        register_accelerator_out_reg[4] <= 32'h0;
-        register_accelerator_out_reg[5] <= 32'h0;
-        register_accelerator_out_reg[6] <= 32'h0;
-        register_accelerator_out_reg[7] <= 32'h0; // for reset sdram
-    end else if (reg_write_WB && (rd_WB < 5'd8)) begin
-        // Write to the selected register if index is in bounds
-        register_accelerator_out_reg[rd_WB] <= writeData;
+genvar mirror_index;
+generate
+    for (mirror_index = 1; mirror_index < 8; mirror_index = mirror_index + 1) begin : mirror
+        localparam logic [4:0] REGISTER = 5'(mirror_index);
+        assign register_accelerator_out[mirror_index] = accelerator_mirror[mirror_index];
+        always_ff @(posedge clk) begin
+            if (rst)
+                accelerator_mirror[mirror_index] <= 32'd0;
+            else if (reg_write_WB && rd_WB == REGISTER)
+                accelerator_mirror[mirror_index] <= writeData;
+        end
     end
-end
-
-
-assign rs1_data_ID = (rs1_ID == 5'b00001)
-                       ? register_accelerator_out_reg[1]
-                       : muxed_rs1_data;
-
-always_ff @(posedge clk or posedge rst) begin
-    if(rd_WB == 5'b00001) begin
-        // Muxed output for rs1 data based on register accelerator input
-        register_accelerator_out_reg[rd_WB] <= register_accelerator_in[rd_WB];
-    end
-end
-
-always @(*) begin
-    polling_reg = 32'b0; // Default polling to 0
-    
-    if (register_accelerator_in[7] == 32'b0) begin // Branch instruction
-        polling_reg = 1'b1; // Set polling to 1 for branch instructions
-    end else begin
-        polling_reg = 1'b0; // Reset polling for other instructions
-    end
-end
+endgenerate
 
 endmodule

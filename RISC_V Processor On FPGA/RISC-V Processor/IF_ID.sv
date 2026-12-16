@@ -15,13 +15,15 @@ module IF_ID(
 );
 
 // pc
-dff_proc pc [31:0] (.q(pc_out), .d(flush ? 1'b0 : (stall ? pc_out : pc_in)), .clk(clk), .rst(rst));
+dff_proc pc [31:0] (.q(pc_out), .d(flush ? '0 : (stall ? pc_out : pc_in)), .clk(clk), .rst(rst));
 
-dff_proc instr [31:0] (.q(instr_out), .d(flush ? 1'b0 : (stall ? instr_out : instr_in)), .clk(clk), .rst(rst));
+dff_proc instr [31:0] (.q(instr_out), .d(flush ? '0 : (stall ? instr_out : instr_in)), .clk(clk), .rst(rst));
 
-dff_proc pcPlus4 [31:0] (.q(pcPlus4_out), .d(flush ? 1'b0 : (stall ? pcPlus4_out : pcPlus4_in)), .clk(clk), .rst(rst));
+dff_proc pcPlus4 [31:0] (.q(pcPlus4_out), .d(flush ? '0 : (stall ? pcPlus4_out : pcPlus4_in)), .clk(clk), .rst(rst));
 
-dff_proc err(.q(err_out), .d(flush ? 1'b0 : (stall ? err_out : err_in)), .clk(clk), .rst(rst));
+dff_proc ext(.q(EXT_out), .d(flush ? '0 : (stall ? EXT_out : EXT)), .clk(clk), .rst(rst));
+
+dff_proc err(.q(err_out), .d(flush ? '0 : (stall ? err_out : err_in)), .clk(clk), .rst(rst));
 
 
 endmodule

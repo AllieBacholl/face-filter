@@ -12,13 +12,15 @@ module memory (
     input wire [31:0] write_data_MEM,
 
     // data signals outputs
-    output wire [31:0] mem_data_MEM
+    output wire [31:0] mem_data_MEM,
+    output wire err
 );
 
 // Length: 0 = byte, 1 = half, 2 = word
 
    memory2c iMEMORY( // output wires
-                     .data_out(mem_data_MEM), 
+                     .data_out(mem_data_MEM),
+                     .err(err),
                      // input wires
                      .data_in(write_data_MEM), 
                      .length(length_MEM),
