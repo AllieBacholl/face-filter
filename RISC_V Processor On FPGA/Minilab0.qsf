@@ -27,6 +27,8 @@ set_global_assignment -name SYSTEMVERILOG_FILE "RISC-V Processor/writeback.sv"
 set_global_assignment -name SYSTEMVERILOG_FILE "RISC-V Processor/hazard_detection.sv"
 set_global_assignment -name SYSTEMVERILOG_FILE "RISC-V Processor/interrupt_handler.sv"
 set_global_assignment -name SYSTEMVERILOG_FILE "RISC-V Processor/dff_proc.sv"
+set_global_assignment -name SYSTEMVERILOG_FILE "../Convolution FPGA/Accelerator/quantized_mac.sv"
+set_global_assignment -name SYSTEMVERILOG_FILE "../Convolution FPGA/Accelerator/accelerator_mmio.sv"
 set_global_assignment -name HEX_FILE "RISC-V Processor/fpga2.hex"
 set_global_assignment -name SDC_FILE Minilab0.sdc
 
