@@ -40,7 +40,7 @@ module Minilab0 #(
         end
     endgenerate
 
-    proc #(.INSTR_HEX(INSTR_HEX)) cpu (
+    proc #(.INSTR_HEX(INSTR_HEX), .ENABLE_ACCELERATOR(1'b1)) cpu (
         .clk(CLOCK_50),
         .rst(reset),
         .EXT(1'b0),

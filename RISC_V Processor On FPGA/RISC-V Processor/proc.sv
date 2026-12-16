@@ -1,6 +1,9 @@
 // https://github.com/AllieBacholl/face-filter.git
 
-module proc #(parameter INSTR_HEX = "fpga2.hex") (
+module proc #(
+    parameter INSTR_HEX = "fpga2.hex",
+    parameter ENABLE_ACCELERATOR = 1'b0
+) (
     input clk, rst, EXT,
     input [31:0] register_accelerator_in [0 : 7],
     output [31:0] register_accelerator_out [0 : 7],
@@ -309,7 +312,7 @@ EX_ME EX_ME(
 );
 
 // Memory
-memory memory(
+memory #(.ENABLE_ACCELERATOR(ENABLE_ACCELERATOR)) memory(
     // Input
     .clk(clk),
     .rst(rst),
